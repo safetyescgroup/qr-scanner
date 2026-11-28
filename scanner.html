@@ -19,36 +19,65 @@
 
     <p id="errorBox" class="hidden text-xs text-red-600 bg-red-50 p-3 rounded-lg mt-3 font-bold"></p>
 
-    <button onclick="goBack()" class="mt-4 w-full bg-gray-200 hover:bg-gray-300 text-gray-800 py-3 rounded-xl font-bold">
+    <button type="button" onclick="goBack()" class="mt-4 w-full bg-gray-200 hover:bg-gray-300 text-gray-800 py-3 rounded-xl font-bold transition">
       ยกเลิก / กลับหน้าตรวจ
     </button>
   </div>
 
   <script>
+    const DEFAULT_RETURN_URL = "https://script.google.com/macros/s/AKfycbz4u5ZMeOSO-Op8PAk8TIFuUD3BPliH8HYNd0otgaGlPo3PgHcvU3uUCS10jj8OkgLk/exec";
+
     const urlParams = new URLSearchParams(window.location.search);
     const expectedId = urlParams.get('expected') || '';
     const rowIndex = urlParams.get('row') || '';
-    const returnUrl = urlParams.get('returnUrl') || 'https://script.google.com/macros/s/AKfycbz4u5ZMeOSO-Op8PAk8TIFuUD3BPliH8HYNd0otgaGlPo3PgHcvU3uUCS10jj8OkgLk/exec';
+    let returnUrl = urlParams.get('returnUrl') || DEFAULT_RETURN_URL;
+
+    // ป้องกันกรณี returnUrl ถูกส่งมาผิดรูปหรือว่างเปล่า
+    if (!returnUrl.startsWith("https://script.google.com/")) {
+      returnUrl = DEFAULT_RETURN_URL;
+    }
 
     if (expectedId) {
       document.getElementById('targetText').innerText = `เป้าหมายที่ต้องสแกน: ${expectedId}`;
+    } else {
+      document.getElementById('targetText').innerText = "ส่องกล้องไปที่ QR Code หน้าถังดับเพลิง";
     }
 
     function goBack() {
       window.location.href = returnUrl;
     }
 
+    // แกะเอาเฉพาะรหัสถังจากข้อความหรือ URL ที่สแกนได้
+    function extractExtId(rawText) {
+      let cleaned = (rawText || '').trim();
+      if (cleaned.includes("id=")) {
+        cleaned = cleaned.split("id=")[1];
+        if (cleaned.includes("&")) {
+          cleaned = cleaned.split("&")[0];
+        }
+        try {
+          cleaned = decodeURIComponent(cleaned);
+        } catch (e) {}
+      }
+      return cleaned.trim().toUpperCase();
+    }
+
     const html5QrCode = new Html5Qrcode("reader");
     const config = { fps: 10, qrbox: { width: 240, height: 240 } };
 
-    html5QrCode.start({ facingMode: "environment" }, config, (decodedText) => {
-      html5QrCode.stop().then(() => {
-        // เด้งกลับไปหน้า Index.html พร้อมส่งค่าที่สแกนได้และลำดับแถวกลับไปทาง URL
-        const sep = returnUrl.includes('?') ? '&' : '?';
-        const finalUrl = `${returnUrl}${sep}scanned=${encodeURIComponent(decodedText)}&row=${encodeURIComponent(rowIndex)}&expected=${encodeURIComponent(expectedId)}`;
-        window.location.href = finalUrl;
-      });
-    }).catch(err => {
+    html5QrCode.start(
+      { facingMode: "environment" },
+      config,
+      (decodedText) => {
+        const extractedId = extractExtId(decodedText);
+
+        html5QrCode.stop().catch(() => {}).finally(() => {
+          const sep = returnUrl.includes('?') ? '&' : '?';
+          const finalUrl = `${returnUrl}${sep}scanned=${encodeURIComponent(extractedId)}&row=${encodeURIComponent(rowIndex)}&expected=${encodeURIComponent(expectedId)}`;
+          window.location.href = finalUrl;
+        });
+      }
+    ).catch(() => {
       const errBox = document.getElementById('errorBox');
       errBox.classList.remove('hidden');
       errBox.innerText = "ไม่สามารถเปิดกล้องได้ กรุณากดอนุญาตสิทธิ์กล้องใน Chrome/Safari แล้วรีเฟรชหน้านี้";

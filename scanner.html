@@ -19,8 +19,8 @@
 
     <p id="errorBox" class="hidden text-xs text-red-600 bg-red-50 p-3 rounded-lg mt-3 font-bold"></p>
 
-    <button onclick="window.close()" class="mt-4 w-full bg-gray-200 hover:bg-gray-300 text-gray-800 py-3 rounded-xl font-bold">
-      ปิดหน้าต่างกล้อง
+    <button onclick="goBack()" class="mt-4 w-full bg-gray-200 hover:bg-gray-300 text-gray-800 py-3 rounded-xl font-bold">
+      ยกเลิก / กลับหน้าตรวจ
     </button>
   </div>
 
@@ -28,9 +28,14 @@
     const urlParams = new URLSearchParams(window.location.search);
     const expectedId = urlParams.get('expected') || '';
     const rowIndex = urlParams.get('row') || '';
+    const returnUrl = urlParams.get('returnUrl') || 'https://script.google.com/macros/s/AKfycbz4u5ZMeOSO-Op8PAk8TIFuUD3BPliH8HYNd0otgaGlPo3PgHcvU3uUCS10jj8OkgLk/exec';
 
     if (expectedId) {
       document.getElementById('targetText').innerText = `เป้าหมายที่ต้องสแกน: ${expectedId}`;
+    }
+
+    function goBack() {
+      window.location.href = returnUrl;
     }
 
     const html5QrCode = new Html5Qrcode("reader");
@@ -38,17 +43,10 @@
 
     html5QrCode.start({ facingMode: "environment" }, config, (decodedText) => {
       html5QrCode.stop().then(() => {
-        // ส่งรหัสที่สแกนได้กลับไปยังหน้า Index.html ที่เปิดหน้าต่างนี้ขึ้นมา
-        if (window.opener) {
-          window.opener.postMessage({
-            type: 'QR_SCANNED',
-            scannedText: decodedText,
-            rowIndex: rowIndex
-          }, '*');
-          window.close();
-        } else {
-          alert("สแกนสำเร็จ: " + decodedText + "\n(ไม่พบหน้าต่างหลัก กรุณากลับไปที่หน้าตรวจเช็ค)");
-        }
+        // เด้งกลับไปหน้า Index.html พร้อมส่งค่าที่สแกนได้และลำดับแถวกลับไปทาง URL
+        const sep = returnUrl.includes('?') ? '&' : '?';
+        const finalUrl = `${returnUrl}${sep}scanned=${encodeURIComponent(decodedText)}&row=${encodeURIComponent(rowIndex)}&expected=${encodeURIComponent(expectedId)}`;
+        window.location.href = finalUrl;
       });
     }).catch(err => {
       const errBox = document.getElementById('errorBox');

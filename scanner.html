@@ -32,7 +32,6 @@
     const rowIndex = urlParams.get('row') || '';
     let returnUrl = urlParams.get('returnUrl') || DEFAULT_RETURN_URL;
 
-    // ป้องกันกรณี returnUrl ถูกส่งมาผิดรูปหรือว่างเปล่า
     if (!returnUrl.startsWith("https://script.google.com/")) {
       returnUrl = DEFAULT_RETURN_URL;
     }
@@ -47,17 +46,12 @@
       window.location.href = returnUrl;
     }
 
-    // แกะเอาเฉพาะรหัสถังจากข้อความหรือ URL ที่สแกนได้
     function extractExtId(rawText) {
       let cleaned = (rawText || '').trim();
       if (cleaned.includes("id=")) {
         cleaned = cleaned.split("id=")[1];
-        if (cleaned.includes("&")) {
-          cleaned = cleaned.split("&")[0];
-        }
-        try {
-          cleaned = decodeURIComponent(cleaned);
-        } catch (e) {}
+        if (cleaned.includes("&")) cleaned = cleaned.split("&")[0];
+        try { cleaned = decodeURIComponent(cleaned); } catch (e) {}
       }
       return cleaned.trim().toUpperCase();
     }
@@ -70,11 +64,17 @@
       config,
       (decodedText) => {
         const extractedId = extractExtId(decodedText);
+        try {
+          localStorage.setItem("fire_ext_last_scan", JSON.stringify({
+            scannedId: extractedId,
+            rowIndex: parseInt(rowIndex, 10),
+            expectedId: expectedId,
+            ts: Date.now()
+          }));
+        } catch (e) {}
 
         html5QrCode.stop().catch(() => {}).finally(() => {
-          const sep = returnUrl.includes('?') ? '&' : '?';
-          const finalUrl = `${returnUrl}${sep}scanned=${encodeURIComponent(extractedId)}&row=${encodeURIComponent(rowIndex)}&expected=${encodeURIComponent(expectedId)}`;
-          window.location.href = finalUrl;
+          window.location.href = returnUrl;
         });
       }
     ).catch(() => {
